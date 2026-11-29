@@ -10,12 +10,14 @@
 #include "tipos.h"
 #include "trie.h"
 
+// Resultado de revisar una palabra del texto.
 struct PalabraVerificada {
     Token token;
     bool conocida;
     std::vector<Sugerencia> sugerencias;
 };
 
+// Une la tabla hash, el trie y Levenshtein para corregir un texto.
 class Corrector {
 public:
     struct Opciones {
@@ -58,9 +60,10 @@ private:
     std::size_t cargadas_;
 
     void insertarPalabra(const std::string& palabra, std::size_t frecuencia);
-    bool insertarDesdeArchivo(const std::string& ruta,
-                              std::size_t frecuencia);
+    bool insertarDesdeArchivo(const std::string& ruta, std::size_t frecuencia);
     void aplicarFrecuencias();
+    void sincronizarFrecuencia(const std::string& palabra,
+                               std::size_t frecuencia);
 };
 
 #endif

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <fstream>
-#include <limits>
 #include <sstream>
 #include <utility>
 
@@ -28,7 +27,7 @@ std::vector<std::string> leerLineas(const std::string& ruta) {
     return lineas;
 }
 
-}  // namespace
+}
 
 Corrector::Corrector() : Corrector(Opciones()) {}
 
@@ -39,22 +38,21 @@ void Corrector::insertarPalabra(const std::string& palabra,
                                 std::size_t frecuencia) {
     std::size_t anterior = 0;
     if (hash_.obtenerFrecuencia(palabra, anterior)) {
-        const std::size_t nueva = anterior + frecuencia;
-        hash_.fijarFrecuencia(palabra, nueva);
-        trie_.fijarFrecuencia(texto::u32(palabra),
-                              static_cast<unsigned>(
-                                  std::min<std::size_t>(nueva,
-                                      std::numeric_limits<unsigned>::max())));
+        sincronizarFrecuencia(palabra, anterior + frecuencia);
         return;
     }
-
     hash_.insertar(palabra, frecuencia);
-    trie_.insertar(texto::u32(palabra),
-                   static_cast<unsigned>(
-                       std::min<std::size_t>(frecuencia,
-                           std::numeric_limits<unsigned>::max())));
+    trie_.insertar(texto::u32(palabra), frecuencia);
 }
 
+// La frecuencia debe coincidir en la tabla hash y en el trie.
+void Corrector::sincronizarFrecuencia(const std::string& palabra,
+                                      std::size_t frecuencia) {
+    hash_.fijarFrecuencia(palabra, frecuencia);
+    trie_.fijarFrecuencia(texto::u32(palabra), frecuencia);
+}
+
+// Agrega las palabras de un archivo al diccionario.
 bool Corrector::insertarDesdeArchivo(const std::string& ruta,
                                      std::size_t frecuencia) {
     std::ifstream archivo(ruta);
@@ -68,6 +66,7 @@ bool Corrector::insertarDesdeArchivo(const std::string& ruta,
     return !archivo.bad();
 }
 
+// Reemplaza la frecuencia inicial con la que viene del archivo.
 void Corrector::aplicarFrecuencias() {
     const std::vector<std::string> lineas = leerLineas(opciones_.frecuencias);
     for (const std::string& linea : lineas) {
@@ -78,17 +77,12 @@ void Corrector::aplicarFrecuencias() {
         const std::string palabra = normalizarLinea(cruda);
         if (palabra.empty() || !hash_.buscar(palabra)) continue;
 
-        const std::size_t frecuencia = static_cast<std::size_t>(
-            std::min<unsigned long long>(valor,
-                std::numeric_limits<std::size_t>::max()));
-        hash_.fijarFrecuencia(palabra, frecuencia);
-        trie_.fijarFrecuencia(texto::u32(palabra),
-                              static_cast<unsigned>(
-                                  std::min<std::size_t>(frecuencia,
-                                      std::numeric_limits<unsigned>::max())));
+        const std::size_t frecuencia = static_cast<std::size_t>(valor);
+        sincronizarFrecuencia(palabra, frecuencia);
     }
 }
 
+// Lee el diccionario, los datos personales y las frecuencias.
 bool Corrector::cargar() {
     if (!insertarDesdeArchivo(opciones_.diccionario, 1)) return false;
     insertarDesdeArchivo(opciones_.personal, 2);
@@ -102,6 +96,7 @@ std::size_t Corrector::palabrasCargadas() const {
     return cargadas_;
 }
 
+// Reune los datos del trie para mostrarlos en pantalla.
 Corrector::Estadisticas Corrector::estadisticas() const {
     Estadisticas resultado;
     resultado.palabras = cargadas_;
@@ -112,6 +107,7 @@ Corrector::Estadisticas Corrector::estadisticas() const {
     return resultado;
 }
 
+// Decide cual palabras del texto conoce y para cuales busca sugerencias.
 std::vector<PalabraVerificada> Corrector::verificar(
     const std::string& texto) const {
     const std::vector<Token> tokens = Normalizador::tokenizar(texto);
@@ -128,6 +124,7 @@ std::vector<PalabraVerificada> Corrector::verificar(
     return resultado;
 }
 
+// Encierra entre corchetes las palabras que no estan en el diccionario.
 std::string Corrector::marcar(const std::string& texto) const {
     const std::vector<PalabraVerificada> palabras = verificar(texto);
     std::string salida;
@@ -150,24 +147,26 @@ std::string Corrector::marcar(const std::string& texto) const {
     return salida;
 }
 
+// Propone correcciones con Levenshtein y las ordena por cercania y uso.
 std::vector<Sugerencia> Corrector::sugerir(const std::string& palabra) const {
     const std::string normalizada = Normalizador::normalizar(palabra);
     if (!Normalizador::esPalabraValida(normalizada)) return std::vector<Sugerencia>();
     if (hash_.buscar(normalizada)) return std::vector<Sugerencia>();
 
-    std::vector<Sugerencia> resultado = trie_.similares(
-        texto::u32(normalizada), opciones_.distanciaMaxima,
-        opciones_.maxSugerencias);
-
-    if (resultado.empty()) {
-        resultado = Levenshtein::sugerirConDistancia(
-            normalizada, hash_.palabras(),
-            static_cast<int>(opciones_.maxSugerencias),
-            opciones_.distanciaMaxima);
+    std::vector<Sugerencia> resultado = Levenshtein::sugerirConDistancia(
+        normalizada, hash_.palabras(),
+        static_cast<int>(opciones_.maxSugerencias), opciones_.distanciaMaxima);
+    for (Sugerencia& sugerencia : resultado) {
+        std::size_t frecuencia = 0;
+        if (hash_.obtenerFrecuencia(sugerencia.palabra, frecuencia)) {
+            sugerencia.frecuencia = frecuencia;
+        }
     }
+    std::sort(resultado.begin(), resultado.end(), mejorCorreccion);
     return resultado;
 }
 
+// Busca las palabras mas usadas que empiezan con el prefijo.
 std::vector<Sugerencia> Corrector::autocompletar(
     const std::string& prefijo) const {
     const std::string normalizado = Normalizador::normalizar(prefijo);
@@ -178,6 +177,7 @@ std::vector<Sugerencia> Corrector::autocompletar(
                                opciones_.maxAutocompletados);
 }
 
+// Agrega una palabra del usuario y la guarda en su archivo.
 bool Corrector::agregarPersonal(const std::string& palabra) {
     const std::string normalizada = Normalizador::normalizar(palabra);
     if (!Normalizador::esPalabraValida(normalizada)) return false;
@@ -194,21 +194,18 @@ bool Corrector::agregarPersonal(const std::string& palabra) {
     return archivo.good() && guardarFrecuencias();
 }
 
+// Sube la frecuencia de una palabra y actualiza el archivo.
 bool Corrector::registrarUso(const std::string& palabra) {
     const std::string normalizada = Normalizador::normalizar(palabra);
     if (!Normalizador::esPalabraValida(normalizada)) return false;
 
     std::size_t frecuencia = 0;
     if (!hash_.obtenerFrecuencia(normalizada, frecuencia)) return false;
-    ++frecuencia;
-    hash_.fijarFrecuencia(normalizada, frecuencia);
-    trie_.fijarFrecuencia(texto::u32(normalizada),
-                          static_cast<unsigned>(
-                              std::min<std::size_t>(frecuencia,
-                                  std::numeric_limits<unsigned>::max())));
+    sincronizarFrecuencia(normalizada, frecuencia + 1);
     return guardarFrecuencias();
 }
 
+// Escribe solo las palabras que se usaron mas de una vez.
 bool Corrector::guardarFrecuencias() const {
     std::ofstream archivo(opciones_.frecuencias);
     if (!archivo.is_open()) return false;

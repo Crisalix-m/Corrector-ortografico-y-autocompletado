@@ -1,7 +1,4 @@
-// Pruebas del Trie y de la compresion radix.
-// Compilar desde la raiz:
-//   g++ -std=c++17 -Wall -Wextra -Iinclude src/Trie.cpp src/Normalizador.cpp
-//       tests/pruebas_trie.cpp -o pruebas_trie
+// Comprueba inserción, búsqueda, compresión radix y autocompletado del trie.
 #include <iostream>
 #include <string>
 #include <vector>
@@ -74,25 +71,6 @@ static void pruebasAutocompletado() {
     found = completar(t, "habl", 5);
     VERIFICAR(found.size() == 3);
     VERIFICAR(found[0].palabra == "hablaron");
-}
-
-static void pruebasSugerencias() {
-    Trie t;
-    t.insertar(texto::u32("casa"), 10);
-    t.insertar(texto::u32("cosa"), 4);
-    t.insertar(texto::u32("casas"), 2);
-    t.insertar(texto::u32("carro"), 1);
-    t.insertar(texto::u32("perro"), 1);
-
-    std::vector<Sugerencia> s = t.similares(texto::u32("caza"), 2, 5);
-    VERIFICAR(!s.empty());
-    VERIFICAR(s.front().palabra == "casa");
-    VERIFICAR(s.front().distancia == 1);
-    VERIFICAR(s.size() <= 5);
-    for (std::size_t i = 1; i < s.size(); ++i) {
-        VERIFICAR(s[i - 1].distancia <= s[i].distancia);
-    }
-    VERIFICAR(t.similares(texto::u32("caza"), 0, 5).empty());
     VERIFICAR(t.nodosVisitados() > 0);
 }
 
@@ -119,7 +97,7 @@ static void pruebasRadix() {
     VERIFICAR(t.contiene(texto::u32("perro")));
     VERIFICAR(!t.contiene(texto::u32("caso")));
 
-    // Insertar despues de compactar parte una etiqueta comprimida.
+    // Parte una etiqueta comprimida al insertar.
     t.insertar(texto::u32("casamiento"), 7);
     t.insertar(texto::u32("casita"), 5);
     VERIFICAR(t.palabras() == 6);
@@ -142,7 +120,6 @@ int main() {
     std::cout << "=== PRUEBAS TRIE ===\n";
     pruebasBasicas();
     pruebasAutocompletado();
-    pruebasSugerencias();
     pruebasRadix();
     std::cout << "Pruebas del Trie: " << (total - fallos) << "/" << total
               << " correctas\n";

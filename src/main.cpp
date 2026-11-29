@@ -6,6 +6,7 @@
 
 namespace {
 
+// Muestra los comandos y las opciones disponibles.
 void ayuda() {
     std::cout
         << "Corrector ortografico y autocompletado\n"
@@ -22,6 +23,7 @@ void ayuda() {
         << "  --frecuencias=ruta  (por defecto data/frecuencias.txt)\n";
 }
 
+// Separa una opcion --nombre=ruta del resto de argumentos.
 bool leerOpcion(const std::string& argumento, const std::string& nombre,
                 std::string& destino) {
     const std::string prefijo = "--" + nombre + "=";
@@ -30,8 +32,9 @@ bool leerOpcion(const std::string& argumento, const std::string& nombre,
     return true;
 }
 
-}  // namespace
+}
 
+// Lee el comando, carga el diccionario y muestra el resultado.
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         ayuda();

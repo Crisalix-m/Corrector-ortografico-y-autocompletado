@@ -1,8 +1,8 @@
 
-#include <iostream> // Para la salida de información
-#include <cassert>  // Para las aserciones en las pruebas
-#include <chrono>   // Para medir el tiempo de ejecución
-#include "../include/DiccionarioHash.h" // Incluir la clase DiccionarioHash
+#include <iostream>
+#include <cassert>
+#include <chrono>
+#include "../include/DiccionarioHash.h"
 
 int main() {
 
@@ -10,7 +10,7 @@ int main() {
 
     std::cout << "=== PRUEBAS TABLA HASH ===\n";
 
-    // PRUEBA 1: Insertar palabras
+    // Verifica que cada palabra nueva se agregue a la tabla.
 
     assert(diccionario.insertar("casa", 1));
     assert(diccionario.insertar("perro", 1));
@@ -21,7 +21,7 @@ int main() {
     std::cout << "[OK] Insercion de palabras\n";
 
 
-    // PRUEBA 2: Buscar palabras
+    // Comprueba que la búsqueda encuentre las palabras guardadas.
 
     assert(diccionario.buscar("casa"));
     assert(diccionario.buscar("perro"));
@@ -30,7 +30,7 @@ int main() {
     std::cout << "[OK] Busqueda de palabras\n";
 
 
-    // PRUEBA 3: Insertar duplicados
+    // Suma la frecuencia cuando la palabra ya existe.
 
     assert(!diccionario.insertar("casa", 5));
 
@@ -45,7 +45,7 @@ int main() {
     std::cout << "[OK] Control de duplicados\n";
 
 
-    // PRUEBA 4: Eliminar palabras
+    // Comprueba que borrar una palabra la quite de la tabla.
 
     assert(diccionario.eliminar("perro"));
 
@@ -56,7 +56,7 @@ int main() {
     std::cout << "[OK] Eliminacion de palabras\n";
 
 
-    // PRUEBA 5: Factor de carga
+    // Mide qué tan llena queda la tabla.
 
     double factor = diccionario.factorCarga();
 
@@ -66,7 +66,7 @@ int main() {
               << factor << "\n";
 
 
-    // PRUEBA 6: Cargar archivo
+    // Carga el diccionario desde un archivo de texto.
 
     DiccionarioHash diccionarioArchivo;
 
@@ -94,7 +94,7 @@ int main() {
               << diccionarioArchivo.factorCarga() << "\n";
 
 
-    // PRUEBA 7: Verificar palabras después de rehash
+    // Comprueba que el rehash conserve todas las palabras.
 
     assert(diccionarioArchivo.buscar("casa"));
     assert(diccionarioArchivo.buscar("perro"));
@@ -106,7 +106,7 @@ int main() {
     std::cout << "[OK] Palabras conservadas despues de rehash\n";
 
 
-    // PRUEBA 8: Verificar frecuencia de una entrada
+    // Consulta la frecuencia guardada de una palabra.
 
     std::size_t frecuenciaArchivo = 0;
 
@@ -119,7 +119,7 @@ int main() {
     std::cout << "[OK] Frecuencias conservadas\n";
 
     
-    // PRUEBA 9: Caracteres especiales
+    // Busca palabras con letras fuera de a-z.
 
     assert(diccionarioArchivo.buscar("árbol"));
     assert(diccionarioArchivo.buscar("zurubí"));
@@ -127,21 +127,21 @@ int main() {
     std::cout << "[OK] Busqueda de palabras con tildes\n";
 
 
-    // PRUEBA 10: Entradas con espacios y comas
+    // Busca entradas que contienen espacios y comas.
 
     assert(diccionarioArchivo.buscar("zurumbático, ca"));
 
     std::cout << "[OK] Busqueda de entradas con espacios\n";
 
 
-    // PRUEBA 11: Comparacion exacta de palabras
+    // Comprueba que la comparación sea exacta, no por prefijo.
 
     assert(!diccionarioArchivo.buscar("arbol"));
 
     std::cout << "[OK] Comparacion exacta de cadenas\n";
 
     
-    // PRUEBA 12: Rendimiento de busqueda
+    // Mide el tiempo de muchas búsquedas con éxito.
 
     const int REPETICIONES = 10000;
 
@@ -166,7 +166,7 @@ int main() {
               << tiempoBusqueda << " microsegundos\n";
 
 
-    // PRUEBA 13: Busquedas fallidas
+    // Mide el tiempo de búsquedas que no encuentran la palabra.
 
     auto inicioFallidas = std::chrono::high_resolution_clock::now();
 
@@ -190,7 +190,7 @@ int main() {
 
     
     
-    // PRUEBA 14: Verificar acumulacion de frecuencias
+    // Comprueba que las frecuencias se sumen al reinsertar.
 
     DiccionarioHash diccionarioFrecuencias;
 
@@ -209,7 +209,7 @@ int main() {
     std::cout << "[OK] Acumulacion de frecuencias\n";
 
     
-    // PRUEBA 15: Conservacion de frecuencia despues de rehash
+    // Comprueba que el rehash conserve las frecuencias.
 
     for (int i = 0; i < 200; i++) {
         diccionarioFrecuencias.insertar(
@@ -227,7 +227,7 @@ int main() {
 
     std::cout << "[OK] Frecuencia conservada despues de rehash\n";
 
-    // PRUEBA 16: Guardar diccionario personal
+    // Guarda el diccionario personal en disco.
 
     DiccionarioHash diccionarioPersonal;
 
@@ -243,7 +243,7 @@ int main() {
     std::cout << "[OK] Guardado del diccionario personal\n";
 
     
-    // PRUEBA 17: Recuperar diccionario personal
+    // Recupera las palabras personales guardadas.
 
     DiccionarioHash diccionarioRecuperado;
 
@@ -263,7 +263,7 @@ int main() {
     std::cout << "[OK] Recuperacion del diccionario personal\n";
 
     
-    // PRUEBA 18: Agregar palabras personales sin duplicados
+    // Evita repetir una palabra personal ya agregada.
 
     DiccionarioHash diccionarioNuevo;
 
@@ -280,7 +280,7 @@ int main() {
     std::cout << "[OK] Control de duplicados personales\n";
 
     
-    // PRUEBA 19: Agregar y guardar automaticamente
+    // Agrega la palabra y actualiza el archivo.
 
     DiccionarioHash diccionarioAutomatico;
 
@@ -302,7 +302,7 @@ int main() {
     std::cout << "[OK] Guardado automatico de palabras personales\n";
 
     
-    // PRUEBA 20: Conservar palabras anteriores
+    // Comprueba que no se pierdan las palabras ya guardadas.
 
     DiccionarioHash diccionarioPersistente;
 
@@ -332,7 +332,7 @@ int main() {
     std::cout << "[OK] Conservacion de palabras personales\n";
 
     
-    // PRUEBA 21: Cargar dos veces sin duplicar frecuencias
+    // Carga dos veces sin alterar las frecuencias.
 
     DiccionarioHash diccionarioDobleCarga;
 
@@ -361,7 +361,7 @@ int main() {
     std::cout << "[OK] Carga repetida sin alterar frecuencias\n";
 
     
-    // PRUEBA 22: Guardar palabras con caracteres especiales
+    // Guarda y recupera palabras con caracteres especiales.
 
     DiccionarioHash diccionarioEspecial;
 

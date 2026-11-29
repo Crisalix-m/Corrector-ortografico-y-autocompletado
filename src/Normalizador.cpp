@@ -17,8 +17,7 @@ bool esContinuacion(const std::string& s, std::size_t i) {
     return i < s.size() && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80;
 }
 
-// Decodifica UTF-8. Un byte que no forme una secuencia valida se interpreta
-// como Latin-1 (asi un archivo guardado en Latin-1 tambien se normaliza bien).
+// Decodifica UTF-8 y acepta bytes sueltos como latin
 std::vector<Simbolo> decodificar(const std::string& s) {
     std::vector<Simbolo> salida;
     std::size_t i = 0;
@@ -72,19 +71,18 @@ void agregarUTF8(std::string& salida, char32_t cp) {
     }
 }
 
-// Si cp es una letra del espanol devuelve su forma normalizada
-// (a-z o Ã±); si no lo es devuelve 0.
+// Devuelve la letra normalizada o 0 si no es letra del espanol
 char32_t mapearLetra(char32_t cp) {
     if (cp >= 'a' && cp <= 'z') return cp;
     if (cp >= 'A' && cp <= 'Z') return cp - 'A' + 'a';
     switch (cp) {
-        case 0xE1: case 0xC1: return 'a';              // Ã¡ Ã
-        case 0xE9: case 0xC9: return 'e';              // Ã© Ã‰
-        case 0xED: case 0xCD: return 'i';              // Ã­ Ã
-        case 0xF3: case 0xD3: return 'o';              // Ã³ Ã“
-        case 0xFA: case 0xDA:                          // Ãº Ãš
-        case 0xFC: case 0xDC: return 'u';              // Ã¼ Ãœ
-        case 0xF1: case 0xD1: return LETRA_ENIE;       // Ã± Ã‘
+        case 0xE1: case 0xC1: return 'a';
+        case 0xE9: case 0xC9: return 'e';
+        case 0xED: case 0xCD: return 'i';
+        case 0xF3: case 0xD3: return 'o';
+        case 0xFA: case 0xDA:
+        case 0xFC: case 0xDC: return 'u';
+        case 0xF1: case 0xD1: return LETRA_ENIE;
         default: return 0;
     }
 }
@@ -94,9 +92,7 @@ bool esMarcaCombinante(char32_t cp) {
            cp == COMBINANTE_DIERESIS;
 }
 
-}  // namespace
-
-// ---------------------------------------------------------------------------
+}
 
 std::vector<char32_t> Normalizador::decodificarUTF8(const std::string& texto) {
     std::vector<char32_t> puntos;
@@ -118,11 +114,11 @@ std::string Normalizador::normalizar(const std::string& texto) {
             agregarUTF8(salida, letra);
         } else if (s.cp == COMBINANTE_TILDE && !salida.empty() &&
                    salida.back() == 'n') {
-            // n + tilde combinante (texto en forma NFD) -> Ã±
+            // Junta la n con la tilde combinante del texto NFD.
             salida.pop_back();
             agregarUTF8(salida, LETRA_ENIE);
         } else if (esMarcaCombinante(s.cp)) {
-            // acento o dieresis combinantes sueltos: se descartan
+            // Descarta las marcas combinantes sueltas.
         } else {
             salida.append(texto, s.ini, s.fin - s.ini);
         }
@@ -160,7 +156,7 @@ std::vector<Token> Normalizador::tokenizar(const std::string& texto) {
             agregarUTF8(actual, LETRA_ENIE);
             fin = s.fin;
         } else if (enPalabra && esMarcaCombinante(s.cp)) {
-            fin = s.fin;  // la marca pertenece a la palabra, no la parte
+            fin = s.fin;  // La marca combinante sigue dentro de la palabra.
         } else {
             cerrar();
         }

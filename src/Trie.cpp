@@ -10,24 +10,24 @@ Trie::Trie()
     nodos_.push_back({std::u32string(), 0, -1, -1});
 }
 
-int Trie::nuevoNodo(std::u32string etiqueta, unsigned frecuencia,
+// Crea un nodo nuevo y devuelve su posicion en el vector.
+int Trie::nuevoNodo(std::u32string etiqueta, std::size_t frecuencia,
                     int hijo, int hermano) {
     nodos_.push_back({std::move(etiqueta), frecuencia, hijo, hermano});
     return static_cast<int>(nodos_.size()) - 1;
 }
 
+// Los hermanos estan ordenados por su primera letra.
 int Trie::buscarHijo(int nodo, char32_t simbolo) const {
     int actual = nodos_[nodo].hijo;
-    while (actual != -1 &&
-           nodos_[actual].etiqueta.front() < simbolo) {
+    while (actual != -1 && nodos_[actual].etiqueta.front() < simbolo) {
         actual = nodos_[actual].hermano;
     }
-    if (actual != -1 && nodos_[actual].etiqueta.front() == simbolo) {
-        return actual;
-    }
+    if (actual != -1 && nodos_[actual].etiqueta.front() == simbolo) return actual;
     return -1;
 }
 
+// Busca el hijo y si no existe, lo crea en su lugar alfabetico.
 int Trie::obtenerHijo(int nodo, char32_t simbolo) {
     int previo = -1;
     int actual = nodos_[nodo].hijo;
@@ -35,19 +35,27 @@ int Trie::obtenerHijo(int nodo, char32_t simbolo) {
         previo = actual;
         actual = nodos_[actual].hermano;
     }
-    if (actual != -1 && nodos_[actual].etiqueta.front() == simbolo) {
-        return actual;
-    }
+    if (actual != -1 && nodos_[actual].etiqueta.front() == simbolo) return actual;
     int creado = nuevoNodo(std::u32string(1, simbolo), 0, -1, actual);
-    if (previo == -1) {
-        nodos_[nodo].hijo = creado;
-    } else {
-        nodos_[previo].hermano = creado;
-    }
+    if (previo == -1) nodos_[nodo].hijo = creado;
+    else nodos_[previo].hermano = creado;
     return creado;
 }
 
-void Trie::insertar(const std::u32string& palabra, unsigned frecuencia) {
+// Cuantos caracteres de la etiqueta coinciden desde esa posicion.
+std::size_t Trie::coincidencia(const std::u32string& etiqueta,
+                               const std::u32string& texto,
+                               std::size_t pos) const {
+    std::size_t comunes = 0;
+    while (comunes < etiqueta.size() && pos + comunes < texto.size() &&
+           etiqueta[comunes] == texto[pos + comunes]) {
+        ++comunes;
+    }
+    return comunes;
+}
+
+// Agrega una palabra al trie la frecuencia queda en el nodo final.
+void Trie::insertar(const std::u32string& palabra, std::size_t frecuencia) {
     if (palabra.empty()) return;
     if (frecuencia == 0) frecuencia = 1;
 
@@ -62,20 +70,14 @@ void Trie::insertar(const std::u32string& palabra, unsigned frecuencia) {
         }
 
         const std::u32string etiqueta = nodos_[hijo].etiqueta;
-        std::size_t comunes = 0;
-        while (comunes < etiqueta.size() && pos + comunes < palabra.size() &&
-               etiqueta[comunes] == palabra[pos + comunes]) {
-            ++comunes;
-        }
-
+        const std::size_t comunes = coincidencia(etiqueta, palabra, pos);
         if (comunes == etiqueta.size()) {
             actual = hijo;
             pos += comunes;
             continue;
         }
 
-        // La palabra diverge dentro de una etiqueta comprimida: se parte el
-        // arco en dos nodos para conservar el orden alfabetico de los hermanos.
+        // La palabra se corta dentro de la etiqueta, parte el arco en dos.
         int mitad = nuevoNodo(etiqueta.substr(0, comunes), 0, hijo,
                               nodos_[hijo].hermano);
         nodos_[hijo].etiqueta = etiqueta.substr(comunes);
@@ -90,7 +92,6 @@ void Trie::insertar(const std::u32string& palabra, unsigned frecuencia) {
             }
             if (cursor != -1) nodos_[cursor].hermano = mitad;
         }
-
         actual = mitad;
         pos += comunes;
     }
@@ -101,8 +102,9 @@ void Trie::insertar(const std::u32string& palabra, unsigned frecuencia) {
     }
 }
 
-int Trie::descender(const std::u32string& texto,
-                    std::size_t& consumidos, bool estricto) const {
+// Baja por el trie siguiendo el texto, con estricto no acepta cortar un arco.
+int Trie::descender(const std::u32string& texto, std::size_t& consumidos,
+                    bool estricto) const {
     int actual = 0;
     consumidos = 0;
     while (consumidos < texto.size()) {
@@ -111,24 +113,19 @@ int Trie::descender(const std::u32string& texto,
         ++visitados_;
 
         const std::u32string& etiqueta = nodos_[hijo].etiqueta;
-        std::size_t comunes = 0;
-        while (comunes < etiqueta.size() &&
-               consumidos + comunes < texto.size() &&
-               etiqueta[comunes] == texto[consumidos + comunes]) {
-            ++comunes;
-        }
+        const std::size_t comunes = coincidencia(etiqueta, texto, consumidos);
         if (comunes == 0) return -1;
         if (estricto && comunes < etiqueta.size() &&
             consumidos + comunes == texto.size()) {
             return -1;
         }
-
         consumidos += comunes;
         actual = hijo;
     }
     return actual;
 }
 
+// Arma el texto del prefijo recorriendo las etiquetas desde la raiz.
 void Trie::prefijoHasta(const std::u32string& prefijo,
                         std::u32string& salida) const {
     int actual = 0;
@@ -143,6 +140,7 @@ void Trie::prefijoHasta(const std::u32string& prefijo,
     }
 }
 
+// Las palabras terminan donde la frecuencia es mayor que cero.
 bool Trie::contiene(const std::u32string& palabra) const {
     std::size_t consumidos = 0;
     int nodo = descender(palabra, consumidos, true);
@@ -150,13 +148,14 @@ bool Trie::contiene(const std::u32string& palabra) const {
            nodos_[nodo].frecuencia > 0;
 }
 
-unsigned Trie::frecuencia(const std::u32string& palabra) const {
+std::size_t Trie::frecuencia(const std::u32string& palabra) const {
     std::size_t consumidos = 0;
     int nodo = descender(palabra, consumidos, true);
     if (nodo == -1 || consumidos != palabra.size()) return 0;
     return nodos_[nodo].frecuencia;
 }
 
+// Borrar es dejar la frecuencia en cero, los nodos se reutilizan.
 bool Trie::eliminar(const std::u32string& palabra) {
     std::size_t consumidos = 0;
     int nodo = descender(palabra, consumidos, true);
@@ -170,23 +169,24 @@ bool Trie::eliminar(const std::u32string& palabra) {
 }
 
 void Trie::fijarFrecuencia(const std::u32string& palabra,
-                           unsigned frecuencia) {
+                           std::size_t frecuencia) {
     std::size_t consumidos = 0;
     int nodo = descender(palabra, consumidos, true);
     if (nodo == -1 || consumidos != palabra.size()) return;
 
-    const unsigned anterior = nodos_[nodo].frecuencia;
+    const std::size_t anterior = nodos_[nodo].frecuencia;
     if (anterior == 0 && frecuencia > 0) ++palabras_;
     if (anterior > 0 && frecuencia == 0 && palabras_ > 0) --palabras_;
     nodos_[nodo].frecuencia = frecuencia;
 }
 
+// Recorre el subarbol y conserva solo las K palabras mas frecuentes.
 void Trie::recolectar(int nodo, std::u32string& actual, std::size_t maximo,
                       std::vector<Sugerencia>& monton) const {
     ++visitados_;
     if (nodos_[nodo].frecuencia > 0) {
-        Sugerencia candidata(texto::codificar(actual),
-                             nodos_[nodo].frecuencia, 0);
+        Sugerencia candidata(texto::codificar(actual), 0,
+                             nodos_[nodo].frecuencia);
         if (monton.size() < maximo) {
             monton.push_back(candidata);
             std::push_heap(monton.begin(), monton.end(), masFrecuente);
@@ -207,8 +207,9 @@ void Trie::recolectar(int nodo, std::u32string& actual, std::size_t maximo,
     }
 }
 
+// Autocompletar: baja al prefijo y elige las palabras mas usadas debajo.
 std::vector<Sugerencia> Trie::autocompletar(const std::u32string& prefijo,
-                                            std::size_t maximo) const {
+                                             std::size_t maximo) const {
     std::vector<Sugerencia> salida;
     if (maximo == 0) return salida;
     visitados_ = 0;
@@ -225,6 +226,7 @@ std::vector<Sugerencia> Trie::autocompletar(const std::u32string& prefijo,
     return salida;
 }
 
+// Cuenta las palabras que empiezan con el prefijo.
 std::size_t Trie::contarConPrefijo(const std::u32string& prefijo) const {
     std::size_t consumidos = 0;
     int nodo = descender(prefijo, consumidos);
@@ -243,71 +245,6 @@ std::size_t Trie::contarConPrefijo(const std::u32string& prefijo) const {
         }
     }
     return total;
-}
-
-void Trie::explorar(int nodo, std::u32string& actual,
-                    const std::u32string& objetivo,
-                    const std::vector<int>& fila, int limite,
-                    std::vector<Sugerencia>& salida) const {
-    const std::size_t columnas = objetivo.size();
-    int hijo = nodos_[nodo].hijo;
-    while (hijo != -1) {
-        ++visitados_;
-        const std::u32string& etiqueta = nodos_[hijo].etiqueta;
-        std::vector<int> anterior = fila;
-        bool podado = false;
-
-        for (char32_t simbolo : etiqueta) {
-            std::vector<int> nueva(columnas + 1);
-            nueva[0] = anterior[0] + 1;
-            int mejor = nueva[0];
-            for (std::size_t j = 1; j <= columnas; ++j) {
-                const int costo = (objetivo[j - 1] == simbolo) ? 0 : 1;
-                int valor = nueva[j - 1] + 1;
-                valor = std::min(valor, anterior[j] + 1);
-                valor = std::min(valor, anterior[j - 1] + costo);
-                nueva[j] = valor;
-                mejor = std::min(mejor, valor);
-            }
-            if (mejor > limite) {
-                podado = true;
-                break;
-            }
-            anterior.swap(nueva);
-        }
-
-        if (!podado) {
-            actual += etiqueta;
-            if (nodos_[hijo].frecuencia > 0 &&
-                anterior[columnas] <= limite) {
-                salida.push_back(Sugerencia(texto::codificar(actual),
-                                            nodos_[hijo].frecuencia,
-                                            anterior[columnas]));
-            }
-            explorar(hijo, actual, objetivo, anterior, limite, salida);
-            actual.resize(actual.size() - etiqueta.size());
-        }
-        hijo = nodos_[hijo].hermano;
-    }
-}
-
-std::vector<Sugerencia> Trie::similares(const std::u32string& objetivo,
-                                        int limite, std::size_t maximo) const {
-    std::vector<Sugerencia> salida;
-    if (objetivo.empty() || limite < 0 || maximo == 0) return salida;
-    visitados_ = 0;
-
-    std::vector<int> fila(objetivo.size() + 1);
-    for (std::size_t j = 0; j < fila.size(); ++j) {
-        fila[j] = static_cast<int>(j);
-    }
-    std::u32string actual;
-    actual.reserve(objetivo.size() + static_cast<std::size_t>(limite) + 1);
-    explorar(0, actual, objetivo, fila, limite, salida);
-
-    std::sort(salida.begin(), salida.end(), mejorCorreccion);
-    if (salida.size() > maximo) salida.resize(maximo);
-    return salida;
 }
 
 std::size_t Trie::nodosActivos() const {
@@ -383,13 +320,13 @@ std::size_t Trie::memoriaAproximada() const {
     return total;
 }
 
+// junta los nodos que tenian un solo hijo.
 void Trie::compactar() {
     for (std::size_t p = 0; p < nodos_.size(); ++p) {
         int hijo = nodos_[p].hijo;
         while (hijo != -1) {
             int nieto = nodos_[hijo].hijo;
-            const bool esUnario = nieto != -1 &&
-                                  nodos_[nieto].hermano == -1;
+            const bool esUnario = nieto != -1 && nodos_[nieto].hermano == -1;
             if (nodos_[hijo].frecuencia != 0 || !esUnario) {
                 hijo = nodos_[hijo].hermano;
                 continue;
@@ -409,11 +346,8 @@ void Trie::compactar() {
                 anterior = cursor;
                 cursor = nodos_[cursor].hermano;
             }
-            if (anterior == -1) {
-                nodos_[p].hijo = nieto;
-            } else {
-                nodos_[anterior].hermano = nieto;
-            }
+            if (anterior == -1) nodos_[p].hijo = nieto;
+            else nodos_[anterior].hermano = nieto;
 
             ++nodosAhorrados_;
             bytesAhorrados_ += sizeof(Nodo);

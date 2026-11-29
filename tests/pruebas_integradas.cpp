@@ -1,8 +1,4 @@
-// Pruebas de integracion: carga, verificacion, sugerencias, autocompletado
-// y persistencia del diccionario personal.
-// Compilar desde la raiz:
-//   g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp tests/pruebas_integradas.cpp
-//       -o pruebas_integradas
+// Comprueba la carga, la verificación, las sugerencias y la persistencia.
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -67,8 +63,7 @@ int main() {
     VERIFICAR(corrector.cargar());
     VERIFICAR(corrector.palabrasCargadas() == 12);
 
-    // La carga normaliza y descarta entradas con puntuacion del diccionario
-    // original; "cancion" y "nino" quedan disponibles.
+    // La carga normaliza y descarta las entradas con puntuación.
     VERIFICAR(corrector.verificar("ni\xC3\xB1o").front().conocida);
     VERIFICAR(corrector.verificar("canci\xC3\xB3n").front().conocida);
     VERIFICAR(corrector.verificar("chatgpt").front().conocida);

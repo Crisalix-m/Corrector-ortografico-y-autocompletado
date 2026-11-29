@@ -1,8 +1,4 @@
-// Pruebas del Normalizador.
-// Compilar (desde la raiz del proyecto):
-//   g++ -std=c++17 -Wall -Wextra -Iinclude tests/pruebas_normalizador.cpp
-//       src/Normalizador.cpp -o pruebas_normalizador
-// (el comando va en una sola linea)
+// Comprueba normalización, separación, tokenización e índices de letras.
 #include <iostream>
 #include <string>
 #include <vector>
@@ -21,36 +17,36 @@ static int fallos = 0;
         }                                                                 \
     } while (0)
 
-// Caracteres UTF-8 (se concatenan por partes para evitar que un escape hex
-// absorba la letra que le sigue).
-static const std::string N = "\xC3\xB1";              // Ã±
-static const std::string N_MAY = "\xC3\x91";          // Ã‘
-static const std::string A_T = "\xC3\xA1";            // Ã¡
-static const std::string E_T = "\xC3\xA9";            // Ã©
-static const std::string I_T = "\xC3\xAD";            // Ã­
-static const std::string O_T = "\xC3\xB3";            // Ã³
-static const std::string U_T = "\xC3\xBA";            // Ãº
-static const std::string U_D = "\xC3\xBC";            // Ã¼
-static const std::string ABRE_INT = "\xC2\xBF";       // Â¿
-static const std::string ABRE_EXC = "\xC2\xA1";       // Â¡
+// Caracteres UTF-8 armados por partes para no confundir los escapes.
+static const std::string N = "\xC3\xB1";              // enye
+static const std::string N_MAY = "\xC3\x91";          // ENYE
+static const std::string A_T = "\xC3\xA1";            // a tilde
+static const std::string E_T = "\xC3\xA9";            // e tilde
+static const std::string I_T = "\xC3\xAD";            // i tilde
+static const std::string O_T = "\xC3\xB3";            // o tilde
+static const std::string U_T = "\xC3\xBA";            // u tilde
+static const std::string U_D = "\xC3\xBC";            // u dieresis
+static const std::string ABRE_INT = "\xC2\xBF";       // signo de apertura
+static const std::string ABRE_EXC = "\xC2\xA1";       // signo de exclamación
 
 static void pruebasNormalizar() {
     VERIFICAR(Normalizador::normalizar("Casa") == "casa");
     VERIFICAR(Normalizador::normalizar("canci" + O_T + "n") == "cancion");
     VERIFICAR(Normalizador::normalizar(A_T + E_T + I_T + O_T + U_T) == "aeiou");
     VERIFICAR(Normalizador::normalizar("\xC3\x81\xC3\x89\xC3\x8D\xC3\x93\xC3\x9A") ==
-              "aeiou");  // mayusculas con tilde
+               "aeiou");  // Mayúsculas con tilde.
+
     VERIFICAR(Normalizador::normalizar("ping" + U_D + "ino") == "pinguino");
     VERIFICAR(Normalizador::normalizar("NI" + N_MAY + "O") == "ni" + N + "o");
-    VERIFICAR(Normalizador::normalizar("a" + N + "o") == "a" + N + "o");  // Ã± se conserva
+    VERIFICAR(Normalizador::normalizar("a" + N + "o") == "a" + N + "o");  // Conserva la enye.
     VERIFICAR(Normalizador::normalizar("Hola, mundo 123!") == "hola, mundo 123!");
     VERIFICAR(Normalizador::normalizar("") == "");
 
-    // Texto en forma NFD (letra + marca combinante).
+    // Interpreta el texto en forma NFD.
     VERIFICAR(Normalizador::normalizar("esta\xCC\x81") == "esta");
     VERIFICAR(Normalizador::normalizar("n\xCC\x83") == N);
 
-    // Archivo Latin-1: un byte suelto 0xE9 es 'Ã©'.
+    // Acepta un byte suelto Latin-1.
     VERIFICAR(Normalizador::normalizar("caf\xE9") == "cafe");
 }
 
@@ -84,7 +80,7 @@ static void pruebasTokenizar() {
     VERIFICAR(u[0].original == "est" + A_T && u[0].normalizada == "esta");
     VERIFICAR(u[1].normalizada == "aqui");
 
-    auto v = Normalizador::tokenizar("esta\xCC\x81 bien");  // marca combinante
+    auto v = Normalizador::tokenizar("esta\xCC\x81 bien");  // Incluye la marca.
     VERIFICAR(v.size() == 2);
     VERIFICAR(v[0].original == "esta\xCC\x81" && v[0].normalizada == "esta");
 }
@@ -93,7 +89,7 @@ static void pruebasIndices() {
     VERIFICAR(Normalizador::esPalabraValida("casa"));
     VERIFICAR(Normalizador::esPalabraValida("a" + N + "o"));
     VERIFICAR(!Normalizador::esPalabraValida(""));
-    VERIFICAR(!Normalizador::esPalabraValida("Casa"));       // no normalizada
+    VERIFICAR(!Normalizador::esPalabraValida("Casa"));       // Rechaza texto sin normalizar.
     VERIFICAR(!Normalizador::esPalabraValida("ca-sa"));
     VERIFICAR(!Normalizador::esPalabraValida("canci" + O_T + "n"));
 
